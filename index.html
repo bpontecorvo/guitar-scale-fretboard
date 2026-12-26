@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scale fretboard</title>
+<meta name="claude:search" content="A guitar scale fretboard generator. Pick a key and a scale such as major, minor, pentatonic, mixolydian, dorian or blues, and the neck instantly shows every scale tone labelled by interval or note name, with roots in green. Dark fretboard diagram like a scale chart or jam cheat sheet, with keys in chromatic or circle-of-fifths order, keyboard shortcuts and left-handed view.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1216;--panel:#131d23;--line:#2a3942;--ink:#eef3f5;--dim:#93a4ad;--root:#2ee35a;--rootInk:#04210d;--dot:#f4f6f7;--dotInk:#0b1216}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;background-image:radial-gradient(1200px 500px at 70% -10%,#16323d 0,transparent 70%)}
+main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(16px,4vw)}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px;margin-bottom:18px}
+h1{font:700 clamp(36px,6vw,52px)/1.05 "Barlow Condensed",sans-serif;margin:0}
+#notes{font:600 20px/1.3 "Barlow Condensed",sans-serif;letter-spacing:.02em;margin:6px 0 0}
+#notes b{color:var(--root)}
+#meta{color:var(--dim);margin:0;text-align:right}
+#meta strong{color:var(--ink);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+button{font:600 16px/1 Barlow,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:#4a5d68}
+button:focus-visible{outline:3px solid var(--root);outline-offset:2px}
+button[aria-pressed=true]{background:var(--dot);color:var(--dotInk);border-color:var(--dot)}
+#keys button{flex:1 1 0;padding:0 4px;font-family:"Barlow Condensed",sans-serif;font-size:19px}
+#keys button small{display:block;font-size:13px;font-weight:600;opacity:.75;margin-top:2px}
+#keys{flex-wrap:nowrap}
+@media(max-width:620px){#keys{flex-wrap:wrap}#keys button{flex:1 0 calc(16.66% - 6px)}}
+.sep{width:1px;background:var(--line);margin:4px 4px}
+.board{overflow-x:auto;margin:14px -8px 12px;padding:0 8px}
+svg{display:block;width:100%;min-width:660px}
+svg text{font-family:"Barlow Condensed",sans-serif;font-weight:600;dominant-baseline:central;text-anchor:middle}
+footer{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;color:var(--dim);font-size:15px}
+kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink)}
+.ord{align-items:center}.ord span{color:var(--dim);margin-right:4px}.ord button{font-size:15px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1 id="title">A Mixolydian</h1>
+      <p id="notes"></p>
+    </div>
+    <p id="meta"></p>
+  </header>
+  <div class="row ord" role="group" aria-label="Key order"><span>Key order</span><button id="ordC" type="button">Chromatic</button><button id="ordF" type="button">Circle of fifths</button></div>
+  <div class="row" id="keys" role="group" aria-label="Key"></div>
+  <div class="row" id="scales" role="group" aria-label="Scale"></div>
+  <div class="board"><svg id="svg" role="img" aria-label="Fretboard"></svg></div>
+  <footer>
+    <div class="opts">
+      <button id="lab" type="button">Show notes</button>
+      <button id="frets" type="button">Frets 0–12</button>
+      <button id="flip" type="button" aria-pressed="false">Left-handed</button>
+    </div>
+    <div>Keys: <kbd>A</kbd>–<kbd>G</kbd> root · <kbd>+</kbd> <kbd>-</kbd> semitone · <kbd>←</kbd> <kbd>→</kbd> next key · <kbd>↑</kbd> <kbd>↓</kbd> scale · <kbd>N</kbd> notes</div>
+  </footer>
+</main>
+<script>
+{
+const NAT=[0,2,4,5,7,9,11], LET='CDEFGAB', MAJ={2:2,3:4,6:9,7:11}, PERF={1:0,4:5,5:7};
+// [id, name, [semitone, degree]...], fits-over chord suffix, parent-major offset
+const SCALES=[
+ ['major','Major',[[0,1],[2,2],[4,3],[5,4],[7,5],[9,6],[11,7]],'maj7',0],
+ ['minor','Minor',[[0,1],[2,2],[3,3],[5,4],[7,5],[8,6],[10,7]],'m7',3],
+ ['major-pentatonic','Major pentatonic',[[0,1],[2,2],[4,3],[7,5],[9,6]],'6',0],
+ ['minor-pentatonic','Minor pentatonic',[[0,1],[3,3],[5,4],[7,5],[10,7]],'m7',3],
+ ['mixolydian','Mixolydian',[[0,1],[2,2],[4,3],[5,4],[7,5],[9,6],[10,7]],'7',5],
+ ['dorian','Dorian',[[0,1],[2,2],[3,3],[5,4],[7,5],[9,6],[10,7]],'m7',10],
+ ['blues','Blues',[[0,1],[3,3],[5,4],[6,5],[7,5],[10,7]],'7',3],
+ ['harmonic-minor','Harmonic minor',[[0,1],[2,2],[3,3],[5,4],[7,5],[8,6],[11,7]],'m',null],
+ ['lydian','Lydian',[[0,1],[2,2],[4,3],[6,4],[7,5],[9,6],[11,7]],'maj7♯11',7],
+ ['phrygian','Phrygian',[[0,1],[1,2],[3,3],[5,4],[7,5],[8,6],[10,7]],'m',8],
+ ['locrian','Locrian',[[0,1],[1,2],[3,3],[5,4],[6,5],[8,6],[10,7]],'m7♭5',1]
+];
+const SLUG=['c','cs','d','eb','e','f','fs','g','ab','a','bb','b'];
+const ALIAS={db:1,ds:3,gb:6,gs:8,as:10};
+const KEYLAB=['C','C♯|D♭','D','E♭','E','F','F♯|G♭','G','A♭','A','B♭','B'];
+const TUNE=[64,59,55,50,45,40], SNAME=['E','B','G','D','A','E'];
+const FRETS=[12,15,22];
+const acc=a=>a===0?'':a>0?'♯'.repeat(a):a===-2?'𝄫':'♭'.repeat(-a);
+const iv=(s,d)=>{if(d in PERF){const o=s-PERF[d];return d===1&&!o?'R':(o?acc(o):'p')+d}const o=s-MAJ[d];return(o?acc(o):'Δ')+d};
+
+// spell a scale from a root letter; returns notes per scale tone and accidental count
+function spell(L,rootAcc,sc){
+  let n=0;const out=sc[2].map(([s,d])=>{
+    const li=(L+d-1)%7, pc=(NAT[L]+rootAcc+s+120)%12;
+    let a=((pc-NAT[li]+18)%12)-6; n+=Math.abs(a);
+    return LET[li]+acc(a);
+  });
+  return {out,n};
+}
+function best(pc,sc){
+  let b=null;
+  for(let L=0;L<7;L++)for(const a of[0,1,-1]){
+    if((NAT[L]+a+12)%12!==pc)continue;
+    const r=spell(L,a,sc); r.root=LET[L]+acc(a);
+    if(!b||r.n<b.n)b=r;
+  }
+  return b;
+}
+
+const $=i=>document.getElementById(i);
+let st={k:9,s:'mixolydian',notes:false,fi:0,flip:false,fifths:false};
+try{Object.assign(st,JSON.parse(localStorage.getItem('fretboard')||'{}'))}catch(e){}
+const scale=()=>SCALES.find(x=>x[0]===st.s)||SCALES[0];
+
+function fromHash(){
+  const h=location.hash.slice(1).toLowerCase(), m=h.match(/^([a-g](?:s|b)?)-(.+)$/);
+  if(!m)return false;
+  const k=SLUG.indexOf(m[1])>=0?SLUG.indexOf(m[1]):ALIAS[m[1]];
+  if(k==null||!SCALES.some(x=>x[0]===m[2]))return false;
+  st.k=k;st.s=m[2];return true;
+}
+
+const FIFTHS=[0,7,2,9,4,11,6,1,8,3,10,5];
+const FIFLAB={0:'C|—',7:'G|1♯',2:'D|2♯',9:'A|3♯',4:'E|4♯',11:'B|5♯',6:'F♯|G♭',1:'D♭|C♯',8:'A♭|4♭',3:'E♭|3♭',10:'B♭|2♭',5:'F|1♭'};
+const order=()=>st.fifths?FIFTHS:FIFTHS.map((_,i)=>i);
+let built=null;
+function buildKeys(){
+  if(built===!!st.fifths)return; built=!!st.fifths;
+  $('keys').innerHTML=order().map(i=>{const[a,b]=(st.fifths?FIFLAB[i]:KEYLAB[i]).split('|');return`<button type="button" data-k="${i}">${a}${b?`<small>${b}</small>`:''}</button>`}).join('');
+}
+$('scales').innerHTML=SCALES.map((x,i)=>(i===5?'<span class="sep"></span>':'')+`<button type="button" data-s="${x[0]}">${x[1]}</button>`).join('');
+
+function render(){
+  const sc=scale(), sp=best(st.k,sc);
+  const map={}; sc[2].forEach(([s,d],i)=>map[s]={iv:iv(s,d),n:sp.out[i]});
+  $('title').textContent=`${sp.root} ${sc[1]}`;
+  $('notes').innerHTML=sc[2].map(([s,d],i)=>s?`${sp.out[i]} <span style="color:var(--dim)">${iv(s,d)}</span>`:`<b>${sp.out[i]}</b>`).join(' &nbsp; ');
+  let meta=`Fits over <strong>${sp.root}${sc[3]}</strong>`;
+  if(sc[4]!=null&&sc[0]!=='major'){
+    const pc=(st.k+sc[4])%12, pent=/pent|blues/.test(sc[0]), ref=SCALES[pent?2:0];
+    meta+=`<br>Same ${pent?'box':'notes'} as <strong>${best(pc,ref).root} ${pent?'major pentatonic':'major'}</strong>`;
+  }
+  $('meta').innerHTML=meta;
+  buildKeys();
+  $('ordC').setAttribute('aria-pressed',!st.fifths);$('ordF').setAttribute('aria-pressed',!!st.fifths);
+  document.querySelectorAll('#keys button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.k===st.k));
+  document.querySelectorAll('#scales button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===st.s));
+  $('lab').textContent=st.notes?'Show intervals':'Show notes';
+  $('frets').textContent=`Frets 0–${FRETS[st.fi]}`;
+  $('flip').setAttribute('aria-pressed',st.flip);
+  draw(map);
+  const h=SLUG[st.k]+'-'+st.s;
+  if(location.hash.slice(1)!==h)try{history.replaceState(null,'','#'+h)}catch(e){}
+  try{localStorage.setItem('fretboard',JSON.stringify(st))}catch(e){}
+  window.claude?.hot?.snapshot?.(()=>st);
+}
+
+let last={};
+function draw(map=last){
+  last=map;
+  const svg=$('svg'), W=Math.max(svg.clientWidth,660), N=FRETS[st.fi];
+  const L=30, cw=(W-L-6)/(N+1), rh=Math.min(54,Math.max(40,cw*1.05)), top=10, H=top+rh*6+30;
+  const r=Math.min(cw*0.42,rh*0.42), fs=r*(st.notes?1.05:0.95);
+  const X=x=>st.flip?W-x:x, cx=f=>L+cw*(f+0.5), sy=i=>top+rh*(i+0.5);
+  let g='';
+  // board
+  const x0=L+cw, x1=L+cw*(N+1);
+  g+=`<rect x="${Math.min(X(x0),X(x1))}" y="${sy(0)}" width="${x1-x0}" height="${rh*5}" fill="#0f1a20"/>`;
+  [3,5,7,9,15,17,19,21].filter(f=>f<=N).forEach(f=>g+=`<circle cx="${X(cx(f))}" cy="${top+rh*3}" r="${r*0.28}" fill="#22323b"/>`);
+  if(N>=12)[2,4].forEach(i=>g+=`<circle cx="${X(cx(12))}" cy="${top+rh*i}" r="${r*0.28}" fill="#22323b"/>`);
+  for(let f=1;f<=N+1;f++){const x=X(L+cw*f);g+=`<line x1="${x}" x2="${x}" y1="${sy(0)}" y2="${sy(5)}" stroke="${f===1?'#e8edef':'#7d8d96'}" stroke-width="${f===1?5:2}"/>`}
+  TUNE.forEach((_,i)=>g+=`<line x1="${X(L+cw*0.5)}" x2="${X(x1)}" y1="${sy(i)}" y2="${sy(i)}" stroke="#c9d2d6" stroke-width="${1+i*0.35}"/>`);
+  // fret numbers
+  [3,5,7,9,12,15,17,19,21].filter(f=>f<=N).forEach(f=>g+=`<text x="${X(cx(f))}" y="${H-14}" fill="#c9d2d6" font-size="17">${f}</text>`);
+  // string names
+  SNAME.forEach((n,i)=>g+=`<text x="${X(L/2-2)}" y="${sy(i)}" fill="#c9d2d6" font-size="17">${n}</text>`);
+  // dots
+  TUNE.forEach((m,i)=>{for(let f=0;f<=N;f++){
+    const s=(((m+f)%12)-st.k+12)%12, t=map[s]; if(!t)continue;
+    const root=s===0, x=X(cx(f)), y=sy(i);
+    g+=`<circle cx="${x}" cy="${y}" r="${r}" fill="${root?'var(--root)':'var(--dot)'}" stroke="#0b1216" stroke-width="1.5"/>`+
+       `<text x="${x}" y="${y+1}" fill="${root?'var(--rootInk)':'var(--dotInk)'}" font-size="${fs}">${st.notes?t.n:t.iv}</text>`;
+  }});
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=g;
+}
+
+$('keys').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.k=+b.dataset.k;render()}});
+$('scales').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.s=b.dataset.s;render()}});
+$('lab').onclick=()=>{st.notes=!st.notes;render()};
+$('frets').onclick=()=>{st.fi=(st.fi+1)%FRETS.length;render()};
+$('flip').onclick=()=>{st.flip=!st.flip;render()};
+$('ordC').onclick=()=>{st.fifths=false;render()};
+$('ordF').onclick=()=>{st.fifths=true;render()};
+addEventListener('hashchange',()=>{if(fromHash())render()});
+addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const k=e.key, i=LET.indexOf(k.toUpperCase());
+  const si=SCALES.findIndex(x=>x[0]===st.s);
+  if(i>=0&&k.length===1){st.k=NAT[i]}
+  else if(k==='+'||k==='='||k==='#'){st.k=(st.k+1)%12}
+  else if(k==='-'||k==='_'){st.k=(st.k+11)%12}
+  else if(k==='ArrowRight'||k==='ArrowLeft'){const o=order(),j=o.indexOf(st.k);st.k=o[(j+(k==='ArrowRight'?1:11))%12]}
+  else if(k==='ArrowDown'){st.s=SCALES[(si+1)%SCALES.length][0]}
+  else if(k==='ArrowUp'){st.s=SCALES[(si+SCALES.length-1)%SCALES.length][0]}
+  else if(k==='n'||k==='N'){st.notes=!st.notes}
+  else return;
+  e.preventDefault();render();
+});
+const ro=new ResizeObserver(()=>draw());
+
+function start(d){
+  if(d&&d.s)Object.assign(st,d);
+  fromHash();
+  render();ro.observe($('svg'));
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
