@@ -4,41 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scale fretboard</title>
-<meta name="claude:search" content="A guitar scale fretboard generator. Pick a key and a scale such as major, minor, pentatonic, mixolydian, dorian or blues, and the neck instantly shows every scale tone labelled by interval or note name, with roots in green. On phones the neck turns vertical like a chord chart. Dark fretboard diagram like a scale chart or jam cheat sheet, with keys in chromatic or circle-of-fifths order, keyboard shortcuts and left-handed view.">
+<meta name="claude:search" content="A guitar scale fretboard generator. Pick a key and a scale such as major, minor, pentatonic, mixolydian, dorian or blues, and the neck instantly shows every scale tone labelled by interval or note name, with roots in purple. On phones the neck turns vertical like a chord chart. Dark fretboard diagram like a scale chart or jam cheat sheet, with keys in chromatic or circle-of-fifths order, keyboard shortcuts and left-handed view.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0b1216;--panel:#131d23;--line:#2a3942;--ink:#eef3f5;--dim:#93a4ad;--root:#2ee35a;--rootInk:#04210d;--dot:#f4f6f7;--dotInk:#0b1216}
+:root{color-scheme:dark;--bg:#0e0d13;--panel:#16151d;--line:#2a2833;--ink:#f1eff6;--dim:#9a97a8;--root:#9a5cff;--rootHi:#b993ff;--rootInk:#fff;--dot:#f6f5f9;--dotInk:#121019}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;background-image:radial-gradient(1200px 500px at 70% -10%,#16323d 0,transparent 70%)}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;background-image:radial-gradient(1100px 520px at 75% -12%,#241a3d 0,transparent 70%)}
 main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(16px,4vw)}
 header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px;margin-bottom:18px}
 h1{font:700 clamp(36px,6vw,52px)/1.05 "Barlow Condensed",sans-serif;margin:0}
 #notes{font:600 20px/1.3 "Barlow Condensed",sans-serif;letter-spacing:.02em;margin:6px 0 0}
-#notes b{color:var(--root)}
+#notes b{color:var(--rootHi)}
 #meta{color:var(--dim);margin:0;text-align:right}
 @media(max-width:620px){#meta{text-align:left}#notes{font-size:18px}.sep{display:none}#scales button{flex:1 0 auto;padding:0 10px}.opts{width:100%}.opts button{flex:1 0 auto}}
 @media(hover:none){.keyhint{display:none}}
 #meta strong{color:var(--ink);font-weight:600}
-.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-button{font:600 16px/1 Barlow,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
-button:hover{border-color:#4a5d68}
+.controls{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px}
+.row{display:flex;flex-wrap:wrap;gap:4px}
+.row+.row{margin-top:4px;padding-top:6px;border-top:1px solid var(--line)}
+button{font:600 16px/1 Barlow,sans-serif;color:var(--dim);background:transparent;border:0;border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer;transition:background .12s,color .12s}
+button:hover{background:#ffffff0d;color:var(--ink)}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
 button:focus-visible{outline:3px solid var(--root);outline-offset:2px}
-button[aria-pressed=true]{background:var(--dot);color:var(--dotInk);border-color:var(--dot)}
+button[aria-pressed=true]{background:var(--root);color:var(--rootInk)}
+button[aria-pressed=true]:hover{background:var(--root);color:var(--rootInk)}
 #keys button{flex:1 1 0;padding:0 4px;font-family:"Barlow Condensed",sans-serif;font-size:19px}
-#keys button small{display:block;font-size:13px;font-weight:600;opacity:.75;margin-top:2px}
+#keys button{color:var(--ink)}
+#keys button small{display:block;font-size:13px;font-weight:600;opacity:.6;margin-top:2px}
 #keys{flex-wrap:nowrap}
-@media(max-width:620px){#keys{flex-wrap:wrap}#keys button{flex:1 0 calc(16.66% - 6px)}}
+@media(max-width:620px){#keys{flex-wrap:wrap}#keys button{flex:1 0 calc(16.66% - 4px)}}
 .sep{width:1px;background:var(--line);margin:4px 4px}
-.board{margin:14px 0 12px}
+.board{margin:18px 0 12px}
 svg{display:block;width:100%}
 svg text{font-family:"Barlow Condensed",sans-serif;font-weight:600;dominant-baseline:central;text-anchor:middle}
 footer{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;color:var(--dim);font-size:15px}
 kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink)}
-.ord{align-items:center}.ord span{color:var(--dim);margin-right:4px}.ord button{font-size:15px}
-.opts{display:flex;flex-wrap:wrap;gap:6px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 6px 6px}
+.top span{color:var(--dim);font-size:15px}
+.seg{display:flex;background:var(--bg);border-radius:10px;padding:2px}
+.seg button{font-size:14px;min-height:36px;padding:0 12px;border-radius:8px}
+.seg button[aria-pressed=true]{background:var(--line);color:var(--ink)}
+.opts{display:flex;flex-wrap:wrap;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
+.opts button[aria-pressed=true]{background:var(--line);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -50,9 +60,11 @@ kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-bottom-w
     </div>
     <p id="meta"></p>
   </header>
-  <div class="row ord" role="group" aria-label="Key order"><span>Key order</span><button id="ordC" type="button">Chromatic</button><button id="ordF" type="button">Circle of fifths</button></div>
-  <div class="row" id="keys" role="group" aria-label="Key"></div>
-  <div class="row" id="scales" role="group" aria-label="Scale"></div>
+  <div class="controls">
+    <div class="top"><span>Key</span><div class="seg" role="group" aria-label="Key order"><button id="ordC" type="button">Chromatic</button><button id="ordF" type="button">Circle of fifths</button></div></div>
+    <div class="row" id="keys" role="group" aria-label="Key"></div>
+    <div class="row" id="scales" role="group" aria-label="Scale"></div>
+  </div>
   <div class="board"><svg id="svg" role="img" aria-label="Fretboard"></svg></div>
   <footer>
     <div class="opts">
@@ -173,19 +185,25 @@ function draw(map=last){
   const Ln=(a1,c1,a2,c2)=>V?`x1="${c1}" y1="${a1}" x2="${c2}" y2="${a2}"`:`x1="${a1}" y1="${c1}" x2="${a2}" y2="${c2}"`;
   let g='';
   const a0=al(1), a1=al(N+1), c0=Math.min(cs(0),cs(5)), lo=Math.min(a0,a1), len=Math.abs(a1-a0);
-  g+=V?`<rect x="${c0}" y="${lo}" width="${uc*5}" height="${len}" fill="#0f1a20"/>`:`<rect x="${lo}" y="${c0}" width="${len}" height="${uc*5}" fill="#0f1a20"/>`;
-  [3,5,7,9,15,17,19,21].filter(f=>f<=N).forEach(f=>g+=`<circle ${C(af(f),cm(3))} r="${r*0.28}" fill="#22323b"/>`);
-  if(N>=12)[2,4].forEach(k=>g+=`<circle ${C(af(12),cm(k))} r="${r*0.28}" fill="#22323b"/>`);
-  for(let f=1;f<=N+1;f++)g+=`<line ${Ln(al(f),cs(0),al(f),cs(5))} stroke="${f===1?'#e8edef':'#7d8d96'}" stroke-width="${f===1?5:2}"/>`;
-  TUNE.forEach((_,i)=>g+=`<line ${Ln(A(Ha+ua*0.5),cs(i),a1,cs(i))} stroke="#c9d2d6" stroke-width="${1+i*0.35}"/>`);
-  [3,5,7,9,12,15,17,19,21].filter(f=>f<=N).forEach(f=>g+=`<text ${P(af(f),V?13:H-14)} fill="#c9d2d6" font-size="17">${f}</text>`);
-  SNAME.forEach((n,i)=>g+=`<text ${P(A(Ha/2-2),cs(i))} fill="#c9d2d6" font-size="17">${n}</text>`);
+  // board: shaded toward its edges
+  const bw=uc*5.7, bc=Hc+uc*0.15;
+  g+=`<defs><linearGradient id="bd" ${V?'x1="0" y1="0" x2="1" y2="0"':'x1="0" y1="0" x2="0" y2="1"'}><stop offset="0" stop-color="#0a090e"/><stop offset=".5" stop-color="#17161e"/><stop offset="1" stop-color="#0a090e"/></linearGradient>
+    <filter id="ds" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.4" flood-color="#000" flood-opacity=".6"/></filter></defs>`;
+  g+=V?`<rect x="${bc}" y="${lo}" width="${bw}" height="${len}" rx="4" fill="url(#bd)"/>`:`<rect x="${lo}" y="${bc}" width="${len}" height="${bw}" rx="4" fill="url(#bd)"/>`;
+  [3,5,7,9,15,17,19,21].filter(f=>f<=N).forEach(f=>g+=`<circle ${C(af(f),cm(3))} r="${r*0.26}" fill="#26242f"/>`);
+  if(N>=12)[2,4].forEach(k=>g+=`<circle ${C(af(12),cm(k))} r="${r*0.26}" fill="#26242f"/>`);
+  for(let f=1;f<=N+1;f++)g+=`<line ${Ln(al(f),bc,al(f),bc+bw)} stroke="${f===1?'#ebe8f2':'#57546a'}" stroke-width="${f===1?5:2}" stroke-linecap="round"/>`;
+  TUNE.forEach((_,i)=>g+=`<line ${Ln(A(Ha+ua*0.5),cs(i),a1,cs(i))} stroke="#d4d0de" stroke-opacity=".85" stroke-width="${1+i*0.35}"/>`);
+  [3,5,7,9,12,15,17,19,21].filter(f=>f<=N).forEach(f=>g+=`<text ${P(af(f),V?13:H-14)} fill="#8e8a9e" font-size="17">${f}</text>`);
+  SNAME.forEach((n,i)=>g+=`<text ${P(A(Ha/2-2),cs(i))} fill="#8e8a9e" font-size="17">${n}</text>`);
+  g+='<g filter="url(#ds)">';
   TUNE.forEach((m,i)=>{for(let f=0;f<=N;f++){
     const s=(((m+f)%12)-st.k+12)%12, t=map[s]; if(!t)continue;
     const root=s===0, a=af(f), c=cs(i);
-    g+=`<circle ${C(a,c)} r="${r}" fill="${root?'var(--root)':'var(--dot)'}" stroke="#0b1216" stroke-width="1.5"/>`+
-       `<text ${P(V?a+1:a,V?c:c+1)} fill="${root?'var(--rootInk)':'var(--dotInk)'}" font-size="${fs}">${st.notes?t.n:t.iv}</text>`;
+    g+=`<circle ${C(a,c)} r="${r}" fill="${root?'var(--root)':'var(--dot)'}"/>`+
+       `<text ${P(V?a+1:a,V?c:c+1)} fill="${root?'var(--rootInk)':'var(--dotInk)'}" font-size="${fs}" font-weight="700">${st.notes?t.n:t.iv}</text>`;
   }});
+  g+='</g>';
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   svg.innerHTML=g;
 }
