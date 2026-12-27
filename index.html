@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scale fretboard</title>
-<meta name="claude:search" content="A guitar scale fretboard generator. Pick a key and a scale such as major, minor, pentatonic, mixolydian, dorian or blues, and the neck instantly shows every scale tone labelled by interval or note name, with roots in purple. On phones the neck stays horizontal and scrolls sideways. Dark fretboard diagram like a scale chart or jam cheat sheet, with keys in chromatic or circle-of-fifths order, chord diagrams for the scale's triads or 7th chords in any neck position, including a Bob Weir mode of small top-string inversions, keyboard shortcuts and left-handed view.">
+<meta name="claude:search" content="A guitar scale fretboard generator. Pick a key and a scale such as major, minor, pentatonic, mixolydian, dorian or blues, and the neck instantly shows every scale tone labelled by interval or note name, with roots in purple. On phones the neck stays horizontal and scrolls sideways. Dark fretboard diagram like a scale chart or jam cheat sheet, with keys in chromatic or circle-of-fifths order, chord diagrams for the scale's triads or 7th chords in any neck position, keyboard shortcuts and left-handed view.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -55,9 +55,6 @@ h2{font:700 30px/1.1 "Barlow Condensed",sans-serif;margin:0}
 .hint{margin-top:12px}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 8px 8px;text-align:center}
-.tools{display:flex;gap:8px;align-items:center}
-#weir{border:1px solid var(--line);min-height:40px;font-size:15px}
-.inv{color:var(--rootHi);font-size:14px;font-weight:600;margin-top:2px}
 .rn{color:var(--dim);font:600 15px "Barlow Condensed",sans-serif}
 .nm{font:700 26px/1.1 "Barlow Condensed",sans-serif}
 .card svg{display:block;width:100%;max-width:200px;margin:6px auto 0}
@@ -100,11 +97,11 @@ kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-bottom-w
     <div class="keyhint">Keys: <kbd>A</kbd>–<kbd>G</kbd> root · <kbd>+</kbd> <kbd>-</kbd> semitone · <kbd>←</kbd> <kbd>→</kbd> next key · <kbd>↑</kbd> <kbd>↓</kbd> scale · <kbd>N</kbd> notes</div>
   </footer>
   <section id="chords">
-    <div class="ch-head"><h2 id="chTitle">Chords</h2><div class="tools"><button id="weir" type="button" aria-pressed="false">Bob Weir</button><div class="seg" role="group" aria-label="Chord type"><button id="tri" type="button">Triads</button><button id="sev" type="button">7ths</button></div></div></div>
+    <div class="ch-head"><h2 id="chTitle">Chords</h2><div class="seg" role="group" aria-label="Chord type"><button id="tri" type="button">Triads</button><button id="sev" type="button">7ths</button></div></div>
     <div class="pos"><span>Position</span><div id="posRow" role="group" aria-label="Position"></div></div>
     <p id="chNote" hidden></p>
     <div id="cards"></div>
-    <p class="hint" id="hint">Each shape stays inside the shaded five-fret zone on the neck and needs no more than a four-fret stretch, with the root as its lowest note. Tap the neck to move the zone.</p>
+    <p class="hint">Each shape stays inside the shaded five-fret zone on the neck and needs no more than a four-fret stretch, with the root as its lowest note. Tap the neck to move the zone.</p>
   </section>
 </main>
 <script>
@@ -264,17 +261,14 @@ function family(){
 }
 function voice(c,p){
   const lo=p, hi=p+4, pcs=c.tones.map(t=>(c.pc+t)%12);
-  const W8=!!st.weir;
-  // standard: root in the bass, needs root, 3rd and 7th (or 5th). Weir: every tone, any inversion, top strings only
-  const need=W8?c.tones.map((_,j)=>j):st.sev?[0,1,3]:[0,1,2];
+  const need=st.sev?[0,1,3]:[0,1,2]; // root, 3rd and 7th (or 5th); the 5th may drop from a 7th chord
   const opts=LOW.map(m=>{const o=[-1];for(let f=lo;f<=hi;f++)if(pcs.includes((m+f)%12))o.push(f);return o});
   let best=null; const cur=[];
   (function go(s){
     if(s<6){for(const f of opts[s]){cur[s]=f;go(s+1)}return}
     const on=[];cur.forEach((f,i)=>f>=0&&on.push(i));
     if(on.length<3||on[on.length-1]-on[0]+1!==on.length)return;
-    if(W8){if(on[0]<2||on.length!==(st.sev?4:3))return}
-    else if((LOW[on[0]]+cur[on[0]])%12!==c.pc)return;
+    if((LOW[on[0]]+cur[on[0]])%12!==c.pc)return;
     const have=new Set(on.map(i=>(LOW[i]+cur[i]-c.pc+120)%12));
     if(!need.every(j=>have.has(c.tones[j])))return;
     const fr=on.filter(i=>cur[i]>0); if(!fr.length&&p>0)return;
@@ -283,9 +277,8 @@ function voice(c,p){
     let barre=null, fingers=fr.length;
     if(at.length>1){const a=at[0],b=at[at.length-1];let ok=true;for(let i=a;i<=b;i++)if(!(cur[i]>=mn))ok=false;if(ok){barre=[mn,a,b];fingers=1+fr.length-at.length}}
     if(fingers>4)return;
-    const span=Math.max(...fr.map(i=>cur[i]),mn)-mn;
-    const score=W8?20+(on[0]===3?3:0)-fingers-span*0.5:on.length*10-fingers*1.5+(have.has(c.tones[2])?2:0)+(on[0]===0?1:0);
-    if(!best||score>best.score)best={score,frets:cur.slice(),barre,bass:(LOW[on[0]]+cur[on[0]]-c.pc+120)%12};
+    const score=on.length*10-fingers*1.5+(have.has(c.tones[2])?2:0)+(on[0]===0?1:0);
+    if(!best||score>best.score)best={score,frets:cur.slice(),barre};
   })(0);
   return best;
 }
@@ -313,16 +306,10 @@ function renderChords(){
   $('tri').setAttribute('aria-pressed',!st.sev);$('sev').setAttribute('aria-pressed',!!st.sev);
   document.querySelectorAll('#posRow button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.p===p));
   $('cards').innerHTML=fam.list.map(c=>{const v=voice(c,p);
-    const inv=v&&st.weir?['Root position','1st inversion','2nd inversion','3rd inversion'][c.tones.indexOf(v.bass)]:'';
-    return`<div class="card"><div class="rn">${c.rn}</div><div class="nm">${c.name}</div>${inv?`<div class="inv">${inv}</div>`:''}${v?chordSvg(c,v,p):`<div class="none">No ${st.weir?'top-string':'root-position'} shape in this position</div>`}</div>`}).join('');
-  $('weir').setAttribute('aria-pressed',!!st.weir);
-  $('hint').textContent=st.weir
-    ?'Bob Weir mode: small inversions on the top strings, the way he comped, leaving the low end to the bass. Triads sit on G-B-E (or D-G-B), 7ths on D-G-B-E, all inside the shaded zone. Tap the neck to move it.'
-    :'Each shape stays inside the shaded five-fret zone on the neck and needs no more than a four-fret stretch, with the root as its lowest note. Tap the neck to move the zone.';
+    return`<div class="card"><div class="rn">${c.rn}</div><div class="nm">${c.name}</div>${v?chordSvg(c,v,p):'<div class="none">No root-position shape in this position</div>'}</div>`}).join('');
 }
 $('posRow').innerHTML=Array.from({length:13},(_,i)=>`<button type="button" data-p="${i}">${i?i:'Open'}</button>`).join('');
 $('posRow').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.pos=+b.dataset.p;render()}});
-$('weir').onclick=()=>{st.weir=!st.weir;render()};
 $('tri').onclick=()=>{st.sev=false;render()};
 $('sev').onclick=()=>{st.sev=true;render()};
 $('svg').addEventListener('click',e=>{
