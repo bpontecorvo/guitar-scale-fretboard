@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scale fretboard</title>
-<meta name="claude:search" content="A guitar scale fretboard generator. Pick a key and a scale such as major, minor, pentatonic, mixolydian, dorian or blues, and the neck instantly shows every scale tone labelled by interval or note name, with roots in purple. On phones the neck turns vertical like a chord chart. Dark fretboard diagram like a scale chart or jam cheat sheet, with keys in chromatic or circle-of-fifths order, keyboard shortcuts and left-handed view.">
+<meta name="claude:search" content="A guitar scale fretboard generator. Pick a key and a scale such as major, minor, pentatonic, mixolydian, dorian or blues, and the neck instantly shows every scale tone labelled by interval or note name, with roots in purple. On phones the neck stays horizontal and scrolls sideways. Dark fretboard diagram like a scale chart or jam cheat sheet, with keys in chromatic or circle-of-fifths order, keyboard shortcuts and left-handed view.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -37,8 +37,12 @@ button[aria-pressed=true]:hover{background:var(--root);color:var(--rootInk)}
 #keys{flex-wrap:nowrap}
 @media(max-width:620px){#keys{flex-wrap:wrap}#keys button{flex:1 0 calc(16.66% - 4px)}}
 .sep{width:1px;background:var(--line);margin:4px 4px}
-.board{margin:18px 0 12px}
-svg{display:block;width:100%}
+#board{display:flex;align-items:flex-start;margin:18px 0 12px}
+#board.flip{flex-direction:row-reverse}
+#names{flex:none;width:26px;display:block}
+#scr{flex:1;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+#svg{display:block}
+#swipe{color:var(--dim);font-size:14px;margin:-4px 0 12px}
 svg text{font-family:"Barlow Condensed",sans-serif;font-weight:600;dominant-baseline:central;text-anchor:middle}
 footer{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;color:var(--dim);font-size:15px}
 kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink)}
@@ -65,7 +69,8 @@ kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-bottom-w
     <div class="row" id="keys" role="group" aria-label="Key"></div>
     <div class="row" id="scales" role="group" aria-label="Scale"></div>
   </div>
-  <div class="board"><svg id="svg" role="img" aria-label="Fretboard"></svg></div>
+  <div id="board"><svg id="names" aria-hidden="true"></svg><div id="scr"><svg id="svg" role="img" aria-label="Fretboard"></svg></div></div>
+  <p id="swipe" hidden>Swipe the neck sideways for higher frets.</p>
   <footer>
     <div class="opts">
       <button id="lab" type="button">Show notes</button>
@@ -167,45 +172,41 @@ function render(){
   window.claude?.hot?.snapshot?.(()=>st);
 }
 
-let last={};
+let last={}; let drawnFlip=null;
 function draw(map=last){
   last=map;
-  const svg=$('svg'), W=svg.clientWidth||660, N=FRETS[st.fi], V=W<560;
-  // a = along the neck, c = across the strings
-  const Ha=30, Hc=V?30:10;
-  const ua=V?Math.min(54,Math.max(44,(W-Hc-8)/6)):(W-Ha-6)/(N+1);
-  const uc=V?(W-Hc-8)/6:Math.min(54,Math.max(40,ua*1.05));
-  const H=V?Ha+ua*(N+1)+8:Hc+uc*6+30;
+  const svg=$('svg'), scr=$('scr'), N=FRETS[st.fi];
+  // always horizontal; below the minimum fret width the neck scrolls sideways
+  const CW=scr.clientWidth||660, Ha=4, W=Math.max(CW,Ha+6+(N+1)*46);
+  const ua=(W-Ha-6)/(N+1), uc=Math.min(54,Math.max(42,ua*1.05)), Hc=10, H=Hc+uc*6+30;
   const r=Math.min(ua,uc)*0.42, fs=r*(st.notes?1.05:0.95);
-  const A=a=>!V&&st.flip?W-a:a;
-  const af=f=>A(Ha+ua*(f+0.5)), al=f=>A(Ha+ua*f);
-  const cs=i=>Hc+uc*((V?(st.flip?i:5-i):i)+0.5), cm=k=>Hc+uc*k;
-  const P=(a,c)=>V?`x="${c}" y="${a}"`:`x="${a}" y="${c}"`;
-  const C=(a,c)=>V?`cx="${c}" cy="${a}"`:`cx="${a}" cy="${c}"`;
-  const Ln=(a1,c1,a2,c2)=>V?`x1="${c1}" y1="${a1}" x2="${c2}" y2="${a2}"`:`x1="${a1}" y1="${c1}" x2="${a2}" y2="${c2}"`;
-  let g='';
-  const a0=al(1), a1=al(N+1), c0=Math.min(cs(0),cs(5)), lo=Math.min(a0,a1), len=Math.abs(a1-a0);
-  // board: shaded toward its edges
-  const bw=uc*5.7, bc=Hc+uc*0.15;
-  g+=`<defs><linearGradient id="bd" ${V?'x1="0" y1="0" x2="1" y2="0"':'x1="0" y1="0" x2="0" y2="1"'}><stop offset="0" stop-color="#0a090e"/><stop offset=".5" stop-color="#17161e"/><stop offset="1" stop-color="#0a090e"/></linearGradient>
+  const X=x=>st.flip?W-x:x, af=f=>X(Ha+ua*(f+0.5)), al=f=>X(Ha+ua*f), cs=i=>Hc+uc*(i+0.5);
+  const a1=al(N+1), lo=Math.min(al(1),a1), len=Math.abs(a1-al(1)), bw=uc*5.7, bc=Hc+uc*0.15;
+  let g=`<defs><linearGradient id="bd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a090e"/><stop offset=".5" stop-color="#17161e"/><stop offset="1" stop-color="#0a090e"/></linearGradient>
     <filter id="ds" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.4" flood-color="#000" flood-opacity=".6"/></filter></defs>`;
-  g+=V?`<rect x="${bc}" y="${lo}" width="${bw}" height="${len}" rx="4" fill="url(#bd)"/>`:`<rect x="${lo}" y="${bc}" width="${len}" height="${bw}" rx="4" fill="url(#bd)"/>`;
-  [3,5,7,9,15,17,19,21].filter(f=>f<=N).forEach(f=>g+=`<circle ${C(af(f),cm(3))} r="${r*0.26}" fill="#26242f"/>`);
-  if(N>=12)[2,4].forEach(k=>g+=`<circle ${C(af(12),cm(k))} r="${r*0.26}" fill="#26242f"/>`);
-  for(let f=1;f<=N+1;f++)g+=`<line ${Ln(al(f),bc,al(f),bc+bw)} stroke="${f===1?'#ebe8f2':'#57546a'}" stroke-width="${f===1?5:2}" stroke-linecap="round"/>`;
-  TUNE.forEach((_,i)=>g+=`<line ${Ln(A(Ha+ua*0.5),cs(i),a1,cs(i))} stroke="#d4d0de" stroke-opacity=".85" stroke-width="${1+i*0.35}"/>`);
-  [3,5,7,9,12,15,17,19,21].filter(f=>f<=N).forEach(f=>g+=`<text ${P(af(f),V?13:H-14)} fill="#8e8a9e" font-size="17">${f}</text>`);
-  SNAME.forEach((n,i)=>g+=`<text ${P(A(Ha/2-2),cs(i))} fill="#8e8a9e" font-size="17">${n}</text>`);
+  g+=`<rect x="${lo}" y="${bc}" width="${len}" height="${bw}" rx="4" fill="url(#bd)"/>`;
+  [3,5,7,9,15,17,19,21].filter(f=>f<=N).forEach(f=>g+=`<circle cx="${af(f)}" cy="${Hc+uc*3}" r="${r*0.26}" fill="#26242f"/>`);
+  if(N>=12)[2,4].forEach(k=>g+=`<circle cx="${af(12)}" cy="${Hc+uc*k}" r="${r*0.26}" fill="#26242f"/>`);
+  for(let f=1;f<=N+1;f++)g+=`<line x1="${al(f)}" x2="${al(f)}" y1="${bc}" y2="${bc+bw}" stroke="${f===1?'#ebe8f2':'#57546a'}" stroke-width="${f===1?5:2}" stroke-linecap="round"/>`;
+  TUNE.forEach((_,i)=>g+=`<line x1="${X(Ha+ua*0.5)}" x2="${a1}" y1="${cs(i)}" y2="${cs(i)}" stroke="#d4d0de" stroke-opacity=".85" stroke-width="${1+i*0.35}"/>`);
+  [3,5,7,9,12,15,17,19,21].filter(f=>f<=N).forEach(f=>g+=`<text x="${af(f)}" y="${H-14}" fill="#8e8a9e" font-size="17">${f}</text>`);
   g+='<g filter="url(#ds)">';
   TUNE.forEach((m,i)=>{for(let f=0;f<=N;f++){
     const s=(((m+f)%12)-st.k+12)%12, t=map[s]; if(!t)continue;
-    const root=s===0, a=af(f), c=cs(i);
-    g+=`<circle ${C(a,c)} r="${r}" fill="${root?'var(--root)':'var(--dot)'}"/>`+
-       `<text ${P(V?a+1:a,V?c:c+1)} fill="${root?'var(--rootInk)':'var(--dotInk)'}" font-size="${fs}" font-weight="700">${st.notes?t.n:t.iv}</text>`;
+    const root=s===0, x=af(f), y=cs(i);
+    g+=`<circle cx="${x}" cy="${y}" r="${r}" fill="${root?'var(--root)':'var(--dot)'}"/>`+
+       `<text x="${x}" y="${y+1}" fill="${root?'var(--rootInk)':'var(--dotInk)'}" font-size="${fs}" font-weight="700">${st.notes?t.n:t.iv}</text>`;
   }});
   g+='</g>';
-  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.width=W+'px';
   svg.innerHTML=g;
+  // pinned string names
+  const nm=$('names');nm.setAttribute('viewBox',`0 0 26 ${H}`);nm.style.height=H+'px';
+  nm.innerHTML=SNAME.map((n,i)=>`<text x="13" y="${cs(i)}" fill="#8e8a9e" font-size="17">${n}</text>`).join('');
+  $('board').classList.toggle('flip',st.flip);
+  const scrolls=W>CW+1;$('swipe').hidden=!scrolls;
+  if(scrolls&&st.flip!==drawnFlip)scr.scrollLeft=st.flip?W:0;
+  drawnFlip=st.flip;
 }
 
 $('keys').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.k=+b.dataset.k;render()}});
@@ -235,7 +236,7 @@ const ro=new ResizeObserver(()=>draw());
 function start(d){
   if(d&&d.s)Object.assign(st,d);
   fromHash();
-  render();ro.observe($('svg'));
+  render();ro.observe($('scr'));
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
